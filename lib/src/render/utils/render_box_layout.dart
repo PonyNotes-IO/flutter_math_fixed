@@ -8,13 +8,15 @@ extension RenderBoxLayout on RenderBox {
   /// layout pass should be executed on the render box.
   /// Defaults to true.
   Size getLayoutSize(BoxConstraints constraints, {bool dry = true}) {
-    final Size boxSize;
     if (dry) {
-      boxSize = this.getDryLayout(constraints);
+      return this.getDryLayout(constraints);
     } else {
       this.layout(constraints, parentUsesSize: true);
-      boxSize = this.size;
+      // Guard: layout() may complete without setting size when performLayout()
+      // throws internally (e.g. during document switch with deactivated elements).
+      // Flutter's _debugReportException logs the error but does not rethrow,
+      // so layout() returns normally while _size remains null.
+      return this.hasSize ? this.size : Size.zero;
     }
-    return boxSize;
   }
 }

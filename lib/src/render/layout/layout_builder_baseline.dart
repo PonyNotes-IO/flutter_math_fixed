@@ -59,14 +59,27 @@ class _RenderLayoutBuilderPreserveBaseline extends RenderBox
   @override
   void performLayout() {
     final constraints = this.constraints;
-    invokeLayoutCallback((BoxConstraints constraints) {
-      rebuildIfNecessary();
-    });
+    try {
+      invokeLayoutCallback((BoxConstraints constraints) {
+        rebuildIfNecessary();
+      });
+    } catch (_) {
+      // rebuildIfNecessary() can throw when the element is deactivated during
+      // document switching. Fall back to minimum size to avoid leaving _size unset.
+      size = constraints.constrain(Size.zero);
+      return;
+    }
     if (child != null) {
       child!.layout(constraints, parentUsesSize: true);
-      size = constraints.constrain(child!.size);
+      // Guard: child layout may have failed without rethrowing (logged by
+      // Flutter's _debugReportException). Use minimum size as safe fallback.
+      size = child!.hasSize
+          ? constraints.constrain(child!.size)
+          : constraints.constrain(Size.zero);
     } else {
-      size = constraints.biggest;
+      // constraints.biggest can be Size(∞,∞) for unbounded constraints,
+      // which is invalid. Use minimum instead.
+      size = constraints.constrain(Size.zero);
     }
   }
 
